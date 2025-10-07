@@ -1,6 +1,6 @@
 import _config from "@/config";
 import User from "@/models/Users/user.model";
-import { sendEmail } from "@/services/email.service";
+import { enqueueEmail, sendEmail } from "@/services/email.service";
 import { ApiError } from "@/utils/ApiError";
 import { getRegisterOtp, storeRegisterOtp } from "@/utils/otp/otp";
 import { deleteRefreshToken, getRefreshToken, storeRefreshToken } from "@/utils/redis/tokens";
@@ -12,14 +12,33 @@ import { redisClient } from "@/lib/redis";
 const authService = {
     register: async (email: string, password: string) => {
         const existingUser = await User.findOne({ email });
+        // Case: existing user
         if (existingUser) {
-            throw new ApiError(400, "User already exists");
+            if (!existingUser.isVerified) {
+                const otp = generateOtp();
+                const otpHash = await bcrypt.hash(otp, 10);
+
+                existingUser.otp = otpHash;
+                existingUser.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+                await existingUser.save();
+
+                await storeRegisterOtp(email, otpHash);
+                await enqueueEmail(email, "Verify your email", `Your OTP is: ${otp}`);
+                // Friendly message for unverified user
+                throw new ApiError(409, "Account not verified. OTP resent to your email.");
+            }
+
+            // Verified user
+            throw new ApiError(400, "User already exists and is verified. Please login.");
         }
 
+
+        // Case: new user
         const otp = generateOtp();
         const otpHash = await bcrypt.hash(otp, 10);
 
         await User.create({
+            username: email,
             email,
             password,
             isVerified: false,
@@ -29,10 +48,17 @@ const authService = {
             role: "user",
             enrolledCourses: [],
             otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
+            phone: "",
+            bio: "",
+            socialLinks: {
+                github: "",
+                linkedin: "",
+                twitter: "",
+            },
         });
 
         await storeRegisterOtp(email, otpHash);
-        await sendEmail(email, "Verify your email", `Your OTP is: ${otp}`);
+        await enqueueEmail(email, "Verify your email", `Your OTP is: ${otp}`);
 
         return { message: "Registration successful. Please verify your email." };
     },
@@ -74,7 +100,8 @@ const authService = {
         await user.save();
 
         await storeRegisterOtp(email, otpHash);
-        await sendEmail(email, "Resend OTP", `Your new OTP is: ${otp}`);
+        await enqueueEmail(email, "Resend OTP", `Your new OTP is: ${otp}`);
+        // await sendEmail(email, "Resend OTP", `Your new OTP is: ${otp}`);
 
         return { message: "OTP resent successfully. Please check your email." };
     },

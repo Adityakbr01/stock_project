@@ -2,6 +2,7 @@
 import nodemailer from 'nodemailer';
 import logger from '@/utils/logger';
 import _config from '@/config';
+import { emailQueue } from '@/bull/queues/emailQueue';
 
 const transporter = nodemailer.createTransport({
     // host: _config.ENV.SMTP_HOST,
@@ -30,4 +31,13 @@ export const sendEmail = async (to: string, subject: string, text: string): Prom
         logger.error('Error sending email', error);
         throw error;
     }
+};
+
+export const enqueueEmail = async (to: string, subject: string, text: string) => {
+    await emailQueue.add('sendEmail', { to, subject, text }, {
+        attempts: 3,          // retry 3 times on failure
+        backoff: { type: 'exponential', delay: 5000 }, // retry delay
+        removeOnComplete: true,
+        removeOnFail: false,
+    });
 };

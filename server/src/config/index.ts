@@ -64,6 +64,18 @@ const _config = {
         //JWT
         REFRESH_TOKEN_EXPIRY: 7 * 24 * 60 * 60, // 7 days
         ACCESS_TOKEN_EXPIRY: 15 * 60, // 15 minutes
+
+        //Queues
+        // Names
+        Queues: {
+            QueuesNames: {
+                emailQueue: "emailQueue",
+                smsQueue: "smsQueue",
+                reportQueue: "reportQueue",
+
+            }
+        }
+
     },
 };
 

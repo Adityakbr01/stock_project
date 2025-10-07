@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { FieldErrors, UseFormReturn } from "react-hook-form";
 import { OtpFormData } from "./EmailSignUpForm";
 
@@ -22,7 +22,6 @@ export interface OtpStepProps {
 
 function OtpStep({
     form,
-    // email,
     loading,
     resendLoading,
     resendMessage,
@@ -30,21 +29,39 @@ function OtpStep({
     onBack,
     otpInputRef,
     errors,
-    onSubmit
+    onSubmit,
 }: OtpStepProps) {
     const { ref: registerRef, onChange: registerOnChange, ...rest } = form.register("otp");
 
+    const handleRef = useCallback(
+        (node: HTMLInputElement | null) => {
+            registerRef(node);
+            otpInputRef.current = node;
+        },
+        [registerRef, otpInputRef]
+    );
 
+    const handleOnChange = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            e.target.value = e.target.value.replace(/\D/g, "");
+            registerOnChange(e);
+        },
+        [registerOnChange]
+    );
 
-    const handleRef = useCallback((node: HTMLInputElement | null) => {
-        registerRef(node);
-        otpInputRef.current = node;
-    }, [registerRef, otpInputRef]);
+    // State to control showing resendMessage for 10 seconds
+    const [showResendMessage, setShowResendMessage] = useState(false);
 
-    const handleOnChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        e.target.value = e.target.value.replace(/\D/g, "");
-        registerOnChange(e);
-    }, [registerOnChange]);
+    useEffect(() => {
+        let timer: NodeJS.Timeout;
+        if (resendMessage) {
+            setShowResendMessage(true);
+            timer = setTimeout(() => {
+                setShowResendMessage(false);
+            }, 10000); // 10 seconds
+        }
+        return () => clearTimeout(timer);
+    }, [resendMessage]);
 
     return (
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
@@ -52,6 +69,7 @@ function OtpStep({
             <p className="text-[12px] text-[#a6a6a6] font-light">
                 Enter the 6-digit verification code sent to your email
             </p>
+
             {/* OTP Field */}
             <div className="space-y-1">
                 <Label
@@ -75,7 +93,7 @@ function OtpStep({
 
             {/* Resend OTP */}
             <div className="text-center">
-                {resendMessage ? (
+                {showResendMessage ? (
                     <p className="text-xs text-green-500">{resendMessage}</p>
                 ) : (
                     <button

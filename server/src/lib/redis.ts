@@ -1,3 +1,4 @@
+// lib/redis.ts
 import _config from "@/config";
 import logger from "@/utils/logger";
 import Redis from "ioredis";
@@ -10,7 +11,11 @@ export const connectRedis = (): Redis => {
             throw new Error("UPSTASH_REDIS_URL is not defined in .env");
         }
 
-        redisClient = new Redis(_config.ENV.UPSTASH_REDIS_URL);
+        redisClient = new Redis(_config.ENV.UPSTASH_REDIS_URL, {
+            // ⚠️ BullMQ requirement
+            maxRetriesPerRequest: null,
+            enableOfflineQueue: true,
+        });
 
         redisClient.on("connect", () => logger.info("✅ Redis connected"));
         redisClient.on("error", (err) => logger.error("❌ Redis connection error", err));

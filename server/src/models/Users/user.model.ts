@@ -19,6 +19,7 @@ const userSchema = new Schema<IUser>(
       minlength: [3, "Username must be at least 3 characters long"],
       maxlength: [30, "Username cannot exceed 30 characters"],
       index: true,
+
     },
 
     email: {
@@ -80,8 +81,8 @@ const userSchema = new Schema<IUser>(
     phone: {
       type: String,
       required: false,
-      unique: true,
       trim: true,
+      default: "",
     },
 
     otp: {

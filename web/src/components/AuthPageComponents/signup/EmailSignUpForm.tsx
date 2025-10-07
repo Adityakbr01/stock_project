@@ -87,6 +87,10 @@ function EmailSignUpForm() {
             },
             onError: (error: unknown) => {
                 const axiosError = error as AxiosError<{ message: string }>;
+                console.log(axiosError.status === 409)
+                if (axiosError.status === 409) {
+                    setStep(2);
+                }
                 setResendMessage(
                     axiosError.response?.data?.message || "Failed to resend OTP"
                 );
