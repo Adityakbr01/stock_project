@@ -13,6 +13,17 @@ const envSchema = z.object({
     CLIENT_URL: z.string().url("CLIENT_URL must be a valid URL"),
     JWT_ACCESS_SECRET: z.string().min(10, "JWT_SECRET must be at least 10 characters"),
     NODE_ENV: z.enum(["development", "production", "test"]),
+
+    // Email-related vars
+    SMTP_USER: z.string().min(1, "SMTP_USER is required"),
+    SMTP_PASS: z.string().min(1, "SMTP_PASS is required"),
+    SMTP_HOST: z.string().min(1, "SMTP_HOST is required"),
+    SMTP_PORT: z
+        .string()
+        .transform((val) => parseInt(val, 10))
+        .refine((val) => !isNaN(val), { message: "SMTP_PORT must be a number" }),
+    // UPSTASH
+    UPSTASH_REDIS_URL: z.string().min(1, "UPSTASH_REDIS_URL is required"),
 });
 
 // 2️⃣ Parse and validate process.env
@@ -26,7 +37,7 @@ if (!parsedEnv.success) {
 // 3️⃣ Determine host based on NODE_ENV
 const HOST =
     parsedEnv.data.NODE_ENV === "development"
-        ? "http://localhost:" + parsedEnv.data.PORT
+        ? `http://localhost:${parsedEnv.data.PORT}`
         : parsedEnv.data.CLIENT_URL;
 
 // 4️⃣ Export the validated config
@@ -40,6 +51,17 @@ const _config = {
         HOST,
         nodeEnv: parsedEnv.data.NODE_ENV,
 
+        // Email env
+        SMTP_USER: parsedEnv.data.SMTP_USER,
+        SMTP_PASS: parsedEnv.data.SMTP_PASS,
+        SMTP_HOST: parsedEnv.data.SMTP_HOST,
+        SMTP_PORT: parsedEnv.data.SMTP_PORT,
+
+
+        //UPSTASH
+        UPSTASH_REDIS_URL: process.env.UPSTASH_REDIS_URL,
+
+        //JWT
         REFRESH_TOKEN_EXPIRY: 7 * 24 * 60 * 60, // 7 days
         ACCESS_TOKEN_EXPIRY: 15 * 60, // 15 minutes
     },

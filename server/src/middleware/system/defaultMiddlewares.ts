@@ -9,13 +9,26 @@ import helmet from "helmet";
 import winston from "winston";
 import expressWinston from "express-winston";
 import logger from "@/utils/logger";
+import _config from "@/config";
+
 
 
 // Express request logger
 export const requestLogger = expressWinston.logger({
   winstonInstance: logger,
-  msg: "HTTP {{req.method}} {{req.url}}",
+  msg: "HTTP {{req.method}} {{req.url}} {{res.statusCode}} {{res.responseTime}}ms",
   colorize: true,
+  meta: true, // include metadata
+  expressFormat: false, // disable default express-winston format
+  requestFilter: (req, propName) => {
+    if (propName === "headers" || propName === "cookies") return undefined; // hide sensitive info
+    return (req as any)[propName];
+  },
+  dynamicMeta: (req, res) => ({
+    body: req.body, // optional: show body
+    query: req.query,
+    params: req.params,
+  }),
 });
 
 // ----------------------
@@ -26,7 +39,7 @@ export const defaultMiddlewares = (app: express.Application) => {
   app.use(helmet());
 
   // Enable CORS
-  app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+  app.use(cors({ origin: _config.ENV.CLIENT_URL, credentials: true }));
 
   // Body parsing
   app.use(express.json());

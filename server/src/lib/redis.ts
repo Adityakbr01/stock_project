@@ -1,3 +1,4 @@
+import _config from "@/config";
 import logger from "@/utils/logger";
 import Redis from "ioredis";
 
@@ -5,11 +6,11 @@ let redisClient: Redis | null = null;
 
 export const connectRedis = (): Redis => {
     if (!redisClient) {
-        if (!process.env.UPSTASH_REDIS_URL) {
+        if (!_config.ENV.UPSTASH_REDIS_URL) {
             throw new Error("UPSTASH_REDIS_URL is not defined in .env");
         }
 
-        redisClient = new Redis(process.env.UPSTASH_REDIS_URL);
+        redisClient = new Redis(_config.ENV.UPSTASH_REDIS_URL);
 
         redisClient.on("connect", () => logger.info("✅ Redis connected"));
         redisClient.on("error", (err) => logger.error("❌ Redis connection error", err));

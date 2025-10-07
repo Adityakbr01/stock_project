@@ -1,19 +1,23 @@
 // services/emailService.ts
 import nodemailer from 'nodemailer';
 import logger from '@/utils/logger';
+import _config from '@/config';
 
 const transporter = nodemailer.createTransport({
-    service: 'gmail', // or your email provider
+    host: _config.ENV.SMTP_HOST,
+    port: Number(_config.ENV.SMTP_PORT),
+    secure: Number(_config.ENV.SMTP_PORT) === 465, // true for 465, false for others
     auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user: _config.ENV.SMTP_USER,
+        pass: _config.ENV.SMTP_PASS,
     },
 });
+
 // Send email
 export const sendEmail = async (to: string, subject: string, text: string): Promise<void> => {
     try {
         const mailOptions = {
-            from: process.env.EMAIL_USER,
+            from: _config.ENV.SMTP_USER, // fix: set 'from'
             to,
             subject,
             text,
