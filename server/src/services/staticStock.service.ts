@@ -1,7 +1,7 @@
-
 import { redisClient } from "@/lib/redis";
-import { IStaticStock, StaticStock } from "@/models/Companay/static.mode";
+import { IFinalScore, IStaticStock, StaticStock } from "@/models/Companay/static.model";
 import logger from "@/utils/logger";
+import { CacheUtil } from "@/utils/redis/dataCacheKey"; // Add import for CacheUtil
 
 const CACHE_TTL = 60 * 5; // 5 minutes
 
@@ -20,32 +20,32 @@ export interface FilterOptions {
 }
 export type IStaticStockLean = Omit<IStaticStock, "save" | "_id" | "isNew" | "validate">;
 
+export const allDataCacheKey = "static:all";
 
 export const staticStockService = {
     async getAll(): Promise<IStaticStock[]> {
-        const cacheKey = "static:all";
-        const cached = await redisClient?.get(cacheKey);
+        const cached = await CacheUtil.get<IStaticStock[]>("all");
         if (cached) {
-            logger.info("Cache hit for static:all")
-            JSON.parse(cached);
+            logger.info("Cache hit for static:all");
+            return cached;
         }
         const data = await StaticStock.find().lean() as unknown as IStaticStock[];
-        await redisClient?.set(cacheKey, JSON.stringify(data), "EX", CACHE_TTL);
+        await CacheUtil.set("all", data, CACHE_TTL);
         return data;
     },
     async getBySymbol(symbol: string): Promise<IStaticStock | null> {
-        const cacheKey = `static:${symbol}`;
-        const cached = await redisClient?.get(cacheKey);
-        if (cached) return JSON.parse(cached);
+        const upperSymbol = symbol.toUpperCase();
+        const cached = await CacheUtil.get<IStaticStock>("symbol", upperSymbol);
+        if (cached) return cached;
 
-        const data = await StaticStock.findOne({ symbol: symbol.toUpperCase() }).lean() as unknown as IStaticStock | null;
+        const data = await StaticStock.findOne({ symbol: upperSymbol }).lean() as unknown as IStaticStock | null;
         if (data)
-            await redisClient?.set(cacheKey, JSON.stringify(data), "EX", CACHE_TTL);
+            await CacheUtil.set("symbol", upperSymbol, data, CACHE_TTL);
         return data;
     },
     async create(payload: Partial<IStaticStock>): Promise<IStaticStock> {
         const stock = await StaticStock.create(payload);
-        await redisClient?.del("static:all");
+        await CacheUtil.revalidateAfterBulkUpdate(undefined, [payload.symbol as string]);
         return stock;
     },
     async update(symbol: string, updates: Partial<IStaticStock>): Promise<IStaticStock | null> {
@@ -55,16 +55,14 @@ export const staticStockService = {
             { new: true }
         );
         if (stock) {
-            await redisClient?.del(`static:${symbol}`);
-            await redisClient?.del("static:all");
+            await CacheUtil.revalidateAfterBulkUpdate(undefined, [symbol]);
         }
         return stock;
     },
     async delete(symbol: string): Promise<boolean> {
         const result = await StaticStock.deleteOne({ symbol: symbol.toUpperCase() });
         if (result.deletedCount > 0) {
-            await redisClient?.del(`static:${symbol}`);
-            await redisClient?.del("static:all");
+            await CacheUtil.revalidateAfterBulkUpdate(undefined, [symbol]);
             return true;
         }
         return false;
@@ -83,17 +81,15 @@ export const staticStockService = {
         stock.lastUpdated = new Date();
         await stock.save();
 
-        await redisClient?.del(`static:${symbol}`);
-        await redisClient?.del("static:all");
+        await CacheUtil.revalidateAfterBulkUpdate(date, [symbol]);
         return stock;
     },
     //filtering
     async getByDate(date: string): Promise<any[]> {
         if (!date) throw new Error("Date is required");
 
-        const cacheKey = `static:date:${date}`;
-        const cached = await redisClient?.get(cacheKey);
-        if (cached) return JSON.parse(cached);
+        const cached = await CacheUtil.get<any[]>("date", date);
+        if (cached) return cached;
 
         // Only return desired fields + finalScores filtered by date
         const data = await StaticStock.find(
@@ -108,7 +104,7 @@ export const staticStockService = {
             }
         ).lean();
 
-        await redisClient?.set(cacheKey, JSON.stringify(data), "EX", CACHE_TTL);
+        await CacheUtil.set("date", date, data, CACHE_TTL);
         return data;
     },
     async getFiltered(filters: FilterOptions): Promise<Partial<IStaticStock>[]> {
@@ -128,9 +124,8 @@ export const staticStockService = {
 
         console.log("filters", filters)
 
-        const cacheKey = `static:filter:${JSON.stringify(filters)}`;
-        const cached = await redisClient?.get(cacheKey);
-        if (cached) return JSON.parse(cached);
+        const cached = await CacheUtil.get<Partial<IStaticStock>[]>("filter", filters);
+        if (cached) return cached;
 
         // Build Mongo query
         const query: any = {};
@@ -167,16 +162,15 @@ export const staticStockService = {
             .limit(limit)
             .lean<Partial<IStaticStock>[]>();
 
-        await redisClient?.set(cacheKey, JSON.stringify(data), "EX", CACHE_TTL);
+        await CacheUtil.set("filter", filters, data, CACHE_TTL);
 
         return data;
     },
     async getLatest(filters: Partial<FilterOptions>): Promise<any[]> {
-        const { symbols, sector, industry, index, segment } = filters;
+        const cached = await CacheUtil.get<any[]>("latest", filters);
+        if (cached) return cached;
 
-        const cacheKey = `static:latest:${JSON.stringify(filters)}`;
-        const cached = await redisClient?.get(cacheKey);
-        if (cached) return JSON.parse(cached);
+        const { symbols, sector, industry, index, segment } = filters;
 
         const query: any = {};
         if (symbols) query.symbol = { $in: symbols.map((s) => s.toUpperCase()) };
@@ -210,7 +204,62 @@ export const staticStockService = {
             return dateB - dateA;
         });
 
-        await redisClient?.set(cacheKey, JSON.stringify(result), "EX", CACHE_TTL);
+        await CacheUtil.set("latest", filters, result, CACHE_TTL);
         return result;
-    }
+    },
+    //bulk update
+    async bulkUploadScores(rows: { symbol?: string; score?: number }[], date: string) {
+        const validRows: { symbol: string; score: number }[] = [];
+        const invalidRows: { symbol?: string; score?: number; reason: string }[] = [];
+
+        // Pre-validation
+        const seen = new Set<string>();
+        for (const row of rows) {
+            const symbol = row.symbol?.toUpperCase();
+            const score = row.score;
+
+            if (!symbol || typeof score !== "number") {
+                invalidRows.push({ ...row, reason: "Missing symbol or score" });
+                continue;
+            }
+
+            if (score < 0 || score > 5) {
+                invalidRows.push({ ...row, reason: "Score out of range 0-5" });
+                continue;
+            }
+
+            if (seen.has(symbol)) {
+                invalidRows.push({ ...row, reason: "Duplicate symbol in sheet" });
+                continue;
+            }
+
+            seen.add(symbol);
+            validRows.push({ symbol, score });
+        }
+
+        if (!validRows.length) return { added: 0, skipped: 0, invalidRows };
+
+        // Prepare bulk operations
+        const bulkOps = validRows.map((row) => ({
+            updateOne: {
+                filter: { symbol: row.symbol, "finalScores.date": { $ne: date } }, // skip if already exists
+                update: {
+                    $push: { finalScores: { date, score: row.score } as IFinalScore },
+                    $set: { lastUpdated: new Date() },
+                },
+                upsert: false,
+            },
+        }));
+
+        const bulkResult = await StaticStock.bulkWrite(bulkOps);
+
+        // Clear today’s cache
+        await CacheUtil.revalidateAfterBulkUpdate(date, validRows.map(r => r.symbol));
+
+        return {
+            added: bulkResult.modifiedCount,
+            skipped: validRows.length - bulkResult.modifiedCount,
+            invalidRows,
+        };
+    },
 };

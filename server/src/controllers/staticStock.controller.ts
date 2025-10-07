@@ -3,6 +3,10 @@ import { ApiError } from "@/utils/ApiError";
 import { ApiResponder } from "@/utils/response";
 import { wrapAsync } from "@/utils/wrapAsync";
 import { Request, Response } from "express";
+import * as XLSX from "xlsx";
+import { StaticStock, IFinalScore } from "@/models/Companay/static.model";
+import { redisClient } from "@/lib/redis";
+
 
 export const staticStockController = {
     getAll: wrapAsync(async (req: Request, res: Response) => {
@@ -110,5 +114,30 @@ export const staticStockController = {
 
         const data = await staticStockService.getLatest(filters);
         ApiResponder.success(res, 200, "Latest stock data fetched successfully", data);
+    }),
+    //Bulk update daily
+    // Bulk update daily scores
+    bulkUploadScores: wrapAsync(async (req, res) => {
+        if (!req.file) throw new ApiError(400, "File is required");
+
+        // Parse workbook
+        const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+        const sheetName = workbook.SheetNames[0];
+        if (!sheetName) throw new ApiError(400, "No sheets found in Excel file");
+
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) throw new ApiError(400, "Invalid sheet data");
+
+        // Convert to JSON
+        const rows: { symbol?: string; score?: number }[] = XLSX.utils.sheet_to_json(sheet);
+        if (!rows.length) throw new ApiError(400, "File is empty");
+
+        // Today date string
+        const today = new Date().toISOString().split("T")[0] as string;
+
+        // Call service for processing
+        const result = await staticStockService.bulkUploadScores(rows, today);
+
+        ApiResponder.success(res, 200, "Scores processed successfully", result);
     }),
 };

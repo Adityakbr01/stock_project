@@ -1,4 +1,4 @@
-import { StaticStock } from "@/models/Companay/static.mode";
+import { StaticStock } from "@/models/Companay/static.model";
 
 // seed/staticData.ts
 export const staticStocksSeed = [
