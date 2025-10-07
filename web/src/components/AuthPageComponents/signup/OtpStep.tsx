@@ -22,7 +22,7 @@ export interface OtpStepProps {
 
 function OtpStep({
     form,
-    email,
+    // email,
     loading,
     resendLoading,
     resendMessage,
@@ -33,6 +33,8 @@ function OtpStep({
     onSubmit
 }: OtpStepProps) {
     const { ref: registerRef, onChange: registerOnChange, ...rest } = form.register("otp");
+
+
 
     const handleRef = useCallback((node: HTMLInputElement | null) => {
         registerRef(node);

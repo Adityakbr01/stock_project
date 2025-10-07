@@ -11,13 +11,8 @@ export interface ISocialLinks {
   twitter?: string;
 }
 
-export type UserRole = "student" | "instructor" | "admin" | "course-manager";
+export type UserRole = "admin" | "user";
 export type UserProvider = "Google" | "Local" | "Github" | "Facebook";
-export type OccupationType =
-  | "student"
-  | "working professional"
-  | "intern"
-  | "freelancer";
 
 export interface IUser extends Document {
   username?: string;
@@ -25,14 +20,12 @@ export interface IUser extends Document {
   providers: UserProvider[];
   password?: string; // optional for non-local providers
   role: UserRole;
-  occupation: OccupationType;
   city?: string;
   profilePicture?: string;
   isEmailVerified: boolean;
   otp?: string;
   otpExpiry?: Date;
   refreshToken?: string;
-  enrolledCourses: IEnrolledCourse[];
   isBanned: boolean;
   isVerified: boolean;
   phone?: string;

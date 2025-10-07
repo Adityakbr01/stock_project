@@ -47,14 +47,8 @@ const userSchema = new Schema<IUser>(
 
     role: {
       type: String,
-      enum: ["student", "instructor", "admin", "course-manager"],
-      default: "student",
-    },
-
-    occupation: {
-      type: String,
-      enum: ["student", "working professional", "intern", "freelancer"],
-      default: "student",
+      enum: ["admin", "user"],
+      default: "user",
     },
 
     city: {
@@ -103,20 +97,6 @@ const userSchema = new Schema<IUser>(
       type: String,
       select: false,
     },
-
-    enrolledCourses: [
-      {
-        courseId: {
-          type: Schema.Types.ObjectId,
-          ref: "Course",
-          required: true,
-        },
-        enrolledAt: {
-          type: Date,
-          default: Date.now,
-        },
-      },
-    ],
 
     isBanned: {
       type: Boolean,

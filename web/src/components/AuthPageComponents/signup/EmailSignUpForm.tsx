@@ -1,18 +1,17 @@
 "use client";
+import { usePersonalInfo } from "@/hooks/TanStack/mutations/usePersonalInfo";
+import { useRegister } from "@/hooks/TanStack/mutations/useRegister";
+import { useResendOtp } from "@/hooks/TanStack/mutations/useResendOtp";
+import { useVerifyOtp } from "@/hooks/TanStack/mutations/useVerifyOtp";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import EmailStep from "./EmailStep";
 import OtpStep from "./OtpStep";
 import PersonalStep from "./PersonalStep";
-import EmailStep from "./EmailStep";
-import { useRegister } from "@/hooks/TanStack/mutations/useRegister";
-import { useVerifyOtp } from "@/hooks/TanStack/mutations/useVerifyOtp";
-import { useResendOtp } from "@/hooks/TanStack/mutations/useResendOtp";
-import { usePersonalInfo } from "@/hooks/TanStack/mutations/usePersonalInfo";
-import toast from "react-hot-toast";
-import { redirect } from "next/dist/server/api-utils";
-import { useRouter } from "next/navigation";
+import { AxiosError } from "axios";
 
 // Zod schemas
 const emailSchema = z.object({
@@ -86,10 +85,11 @@ function EmailSignUpForm() {
             onSuccess: () => {
                 setStep(2); // Go to OTP step
             },
-            onError: (error: any) => {
-                emailForm.setError("root", {
-                    message: error?.response?.data?.message || "Something went wrong",
-                });
+            onError: (error: unknown) => {
+                const axiosError = error as AxiosError<{ message: string }>;
+                setResendMessage(
+                    axiosError.response?.data?.message || "Failed to resend OTP"
+                );
             },
             onSettled: () => setLoading(false),
         });
@@ -110,9 +110,11 @@ function EmailSignUpForm() {
                 onSuccess: () => {
                     setStep(3); // Go to personal info
                 },
-                onError: (error: any) => {
+                // 2️⃣ OTP validation
+                onError: (error: unknown) => {
+                    const axiosError = error as AxiosError<{ message: string }>;
                     otpForm.setError("otp", {
-                        message: error?.response?.data?.message || "Invalid OTP",
+                        message: axiosError.response?.data?.message || "Invalid OTP",
                     });
                 },
                 onSettled: () => setLoading(false),
@@ -131,8 +133,11 @@ function EmailSignUpForm() {
                 onSuccess: (data) => {
                     setResendMessage(data.message || "OTP sent successfully");
                 },
-                onError: (err: any) => {
-                    setResendMessage(err?.response?.data?.message || "Failed to resend OTP");
+                onError: (error: unknown) => {
+                    const axiosError = error as AxiosError<{ message: string }>;
+                    emailForm.setError("root", {
+                        message: axiosError.response?.data?.message || "Something went wrong",
+                    });
                 },
                 onSettled: () => setResendLoading(false),
             }
@@ -162,9 +167,11 @@ function EmailSignUpForm() {
                     localStorage.removeItem("authEmail");
                     router.push("/signin");
                 },
-                onError: (err: any) => {
+                onError: (error: unknown) => {
+                    // Cast error safely
+                    const axiosError = error as AxiosError<{ message: string }>;
                     personalForm.setError("root", {
-                        message: err?.response?.data?.message || "Failed to save personal info",
+                        message: axiosError.response?.data?.message || "Failed to save personal info",
                     });
                 },
                 onSettled: () => setLoading(false),

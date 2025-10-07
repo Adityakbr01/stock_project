@@ -1,11 +1,11 @@
 "use client"
-import React, { useState } from "react"
-import { Label } from "@/components/ui/label"
-import { Eye, EyeOff, Loader2 } from "lucide-react"
-import { z } from "zod"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { useLogin } from "@/hooks/TanStack/mutations/useLogin"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { z } from "zod"
 
 // Zod schema
 const emailSchema = z.object({
@@ -41,8 +41,9 @@ function EmailSignInForm() {
     try {
       await loginMutation.mutateAsync({ email, password });
       router.push("/"); // Or your post-login page
-      
+
     } catch (error) {
+      console.log(error)
       // Error is handled in mutation's onError
     } finally {
       setLoading(false);

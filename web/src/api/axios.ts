@@ -9,16 +9,22 @@ const api = axios.create({
 });
 
 // === Refresh Token Handling ===
-let isRefreshing = false;
-let failedQueue: any[] = [];
+interface FailedRequestQueueItem {
+    resolve: (token: string | null) => void;
+    reject: (error: unknown) => void; // use unknown instead of any
+}
 
-const processQueue = (error: any, token: string | null = null) => {
+let isRefreshing = false;
+let failedQueue: FailedRequestQueueItem[] = [];
+
+const processQueue = (error: unknown, token: string | null = null) => {
     failedQueue.forEach((prom) => {
         if (error) prom.reject(error);
         else prom.resolve(token);
     });
     failedQueue = [];
 };
+
 
 // === Request Interceptor ===
 api.interceptors.request.use((config) => {

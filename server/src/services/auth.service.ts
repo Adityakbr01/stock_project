@@ -26,7 +26,7 @@ const authService = {
             otp: otpHash,
             createdAt: new Date(),
             isBanned: false,
-            role: "student",
+            role: "user",
             enrolledCourses: [],
             otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
         });

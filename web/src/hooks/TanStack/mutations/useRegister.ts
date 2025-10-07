@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import api from "@/api/axios";
 import toast from "react-hot-toast";
+import { AxiosError } from "axios";
 
 interface RegisterPayload {
     email: string;
@@ -18,9 +19,13 @@ export const useRegister = () => {
         onSuccess: (data) => {
             toast.success(data.message || "Registration successful");
         },
-        onError: (error: any) => {
-            console.error("Register Error:", error);
-            // Axios error handling is already in api.ts, so this is optional.
-        },
+        onError: (error: unknown) => {
+            if (error && (error as AxiosError<{ message: string }>).isAxiosError) {
+                const axiosError = error as AxiosError<{ message: string }>;
+                toast.error(axiosError.response?.data?.message || "Logout failed");
+            } else {
+                toast.error("Logout failed");
+            }
+        }
     });
 };

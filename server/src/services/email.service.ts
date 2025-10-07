@@ -4,9 +4,10 @@ import logger from '@/utils/logger';
 import _config from '@/config';
 
 const transporter = nodemailer.createTransport({
-    host: _config.ENV.SMTP_HOST,
-    port: Number(_config.ENV.SMTP_PORT),
-    secure: Number(_config.ENV.SMTP_PORT) === 465, // true for 465, false for others
+    // host: _config.ENV.SMTP_HOST,
+    // port: Number(_config.ENV.SMTP_PORT),
+    // secure: Number(_config.ENV.SMTP_PORT) === 465,  // on in PRODUCTION
+    service: "gmail",
     auth: {
         user: _config.ENV.SMTP_USER,
         pass: _config.ENV.SMTP_PASS,
