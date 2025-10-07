@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import _config from "@/config/index";
 import logger from "@/utils/logger";
+import { seedStaticData } from "@/seed/staticData";
 
 /**
  * Establish a connection to MongoDB using Mongoose.
@@ -17,6 +18,8 @@ export async function connectDB(): Promise<void> {
   try {
     await mongoose.connect(mongoUri);
     logger.info("✅ MongoDB connected successfully.");
+    logger.info("adding seed data to database")
+    await seedStaticData();
   } catch (error) {
     logger.error("❌ MongoDB connection failed.", { error });
     process.exit(1);
