@@ -19,7 +19,7 @@ export function StockTableHeader<T>({ headerGroups }: StockTableHeaderProps<T>) 
                         let tooltipMessage = ""
 
                         if (header.id === "date") tooltipMessage = "Stock date"
-                        else if (header.id === "averageScore") tooltipMessage = "Average final score"
+                        else if (header.id === "averageScore") tooltipMessage = "Final Score"
                         else tooltipMessage = header.column.columnDef.header?.toString() ?? ""
 
                         if (isSortable) {

@@ -1,11 +1,9 @@
-import { FilterOptions, staticStockService } from "@/services/staticStock.service";
+import { FilterOptions, staticStockService, StockFilters } from "@/services/staticStock.service";
 import { ApiError } from "@/utils/ApiError";
 import { ApiResponder } from "@/utils/response";
 import { wrapAsync } from "@/utils/wrapAsync";
 import { Request, Response } from "express";
 import * as XLSX from "xlsx";
-import { StaticStock, IFinalScore } from "@/models/Companay/static.model";
-import { redisClient } from "@/lib/redis";
 
 
 export const staticStockController = {
@@ -47,13 +45,35 @@ export const staticStockController = {
     }),
     // filtering
     getByDate: wrapAsync(async (req: Request, res: Response) => {
-        const { date } = req.query;
+        const { date, page = "1", limit = "50", sector, industry, segment, sortField, sortOrder } = req.query;
+
         if (!date || typeof date !== "string") {
             throw new ApiError(400, "Date query parameter is required");
         }
 
-        const data = await staticStockService.getByDate(date);
-        ApiResponder.success(res, 200, "Success", data);
+        const pageNumber = parseInt(page as string, 10);
+        const pageSize = parseInt(limit as string, 10);
+
+        // ✅ Normalize query params to string | undefined
+        const filters: StockFilters = {
+            sector: typeof sector === "string" ? sector : undefined,
+            industry: typeof industry === "string" ? industry : undefined,
+            segment: typeof segment === "string" ? segment : undefined,
+        };
+
+        const sort: Record<string, 1 | -1> = {};
+        if (typeof sortField === "string" && typeof sortOrder === "string") {
+            sort[sortField] = sortOrder === "asc" ? 1 : -1;
+        }
+
+        const data = await staticStockService.getByDate(date, pageNumber, pageSize, filters, sort);
+
+        res.status(200).json({
+            data: data.data,   // array of stocks
+            total: data.total, // total count
+            page: data.page,
+            limit: data.limit
+        });
     }),
     getFiltered: wrapAsync(async (req: Request, res: Response) => {
         const {
@@ -116,7 +136,6 @@ export const staticStockController = {
         ApiResponder.success(res, 200, "Latest stock data fetched successfully", data);
     }),
     //Bulk update daily
-    // Bulk update daily scores
     bulkUploadScores: wrapAsync(async (req, res) => {
         if (!req.file) throw new ApiError(400, "File is required");
 

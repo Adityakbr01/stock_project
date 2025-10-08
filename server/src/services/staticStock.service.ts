@@ -22,6 +22,19 @@ export type IStaticStockLean = Omit<IStaticStock, "save" | "_id" | "isNew" | "va
 
 export const allDataCacheKey = "static:all";
 
+export interface StockFilters {
+    sector?: string;
+    industry?: string;
+    segment?: string;
+}
+
+export interface PaginatedStocks {
+    data: any[];
+    total: number;
+    page: number;
+    limit: number;
+}
+
 export const staticStockService = {
     async getAll(): Promise<IStaticStock[]> {
         const cached = await CacheUtil.get<IStaticStock[]>("all");
@@ -85,27 +98,49 @@ export const staticStockService = {
         return stock;
     },
     //filtering
-    async getByDate(date: string): Promise<any[]> {
+    async getByDate(
+        date: string,
+        page = 1,
+        limit = 50,
+        filters: StockFilters = {},
+        sort: Record<string, 1 | -1> = {}
+    ): Promise<PaginatedStocks> {
         if (!date) throw new Error("Date is required");
 
-        const cached = await CacheUtil.get<any[]>("date", date);
+        const cacheKey = JSON.stringify({ date, page, limit, filters, sort });
+
+        // ✅ Get from cache
+        const cached = await CacheUtil.get<PaginatedStocks>("date", cacheKey);
         if (cached) return cached;
 
-        // Only return desired fields + finalScores filtered by date
-        const data = await StaticStock.find(
-            { finalScores: { $elemMatch: { date } } },
-            {
-                _id: 0, // remove _id
-                symbol: 1,
-                sector: 1,
-                industry: 1,
-                segment: 1,
-                finalScores: { $elemMatch: { date } },
-            }
-        ).lean();
+        const query: any = {
+            finalScores: { $elemMatch: { date } },
+        };
+        if (filters.sector) query.sector = filters.sector;
+        if (filters.industry) query.industry = filters.industry;
+        if (filters.segment) query.segment = filters.segment;
 
-        await CacheUtil.set("date", date, data, CACHE_TTL);
-        return data;
+        const total = await StaticStock.countDocuments(query);
+
+        const data = await StaticStock.find(query, {
+            _id: 0,
+            symbol: 1,
+            sector: 1,
+            industry: 1,
+            segment: 1,
+            finalScores: { $elemMatch: { date } },
+        })
+            .sort(sort)
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean();
+
+        const result = { data, total, page, limit };
+
+        // ✅ Set cache
+        await CacheUtil.set("date", cacheKey, result, CACHE_TTL);
+
+        return result;
     },
     async getFiltered(filters: FilterOptions): Promise<Partial<IStaticStock>[]> {
         const {

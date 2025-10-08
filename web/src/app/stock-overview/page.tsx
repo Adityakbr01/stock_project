@@ -1,5 +1,8 @@
 "use client"
-import { StockTable } from '@/components/Stock/StockTable'
+
+
+
+import { StockTable } from '@/components/Stock/overViewStock/StockTable'
 import React from 'react'
 
 function page() {
