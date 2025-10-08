@@ -1,6 +1,7 @@
 import { useMutation, UseMutationResult } from "@tanstack/react-query";
 import api from "@/api/axios";
-import { useAuthStore } from "@/store/auth";
+import { Subscription, useAuthStore } from "@/store/auth";
+import type { UserAPIResponse } from "@/store/auth"; // ✅ import correct API user type
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
 
@@ -10,22 +11,12 @@ export interface LoginInput {
     password: string;
 }
 
-export interface User {
-    id: string;
-    email: string;
-    name: string;
-    role: string;
-    avatar: string;
-    createdAt: string;
-    updatedAt: string;
-}
-
 export interface LoginResponse {
     message: string;
     accessToken: string;
     refreshToken?: string;
     data: {
-        user: User;
+        user: UserAPIResponse; // ✅ this matches API shape
     };
 }
 
@@ -37,21 +28,35 @@ interface ApiError {
 
 /* ---------- HOOK ---------- */
 export const useLogin = (): UseMutationResult<
-    LoginResponse, // success type
-    AxiosError<ApiError>, // error type
-    LoginInput // input type
+    LoginResponse,
+    AxiosError<ApiError>,
+    LoginInput
 > => {
     const { setAccessToken, setUser } = useAuthStore();
 
-    return useMutation<LoginResponse, AxiosError<ApiError>, LoginInput>({
+    return useMutation({
         mutationFn: async (data) => {
             const res = await api.post<LoginResponse>("/auth/login", data);
             return res.data;
         },
         onSuccess: (data) => {
+            const apiUser = data.data.user;
+
+            // ✅ Transform API user to match the internal `User` type used in store
+            const transformedUser = {
+                id: apiUser._id,
+                email: apiUser.email,
+                name: apiUser.username || "",
+                role: apiUser.role,
+                avatar: apiUser.profilePicture || "",
+                createdAt: apiUser.createdAt,
+                updatedAt: apiUser.updatedAt,
+                subscriptions: apiUser.subscriptions || [],
+                currentSubscription: apiUser.currentSubscription || null,
+            };
+
             setAccessToken(data.accessToken);
-            setUser(data.data.user);
-            console.log("✅ Login success:", data);
+            setUser(transformedUser); // ✅ Type-safe
             toast.success(data.message || "Logged in successfully");
         },
         onError: (error) => {

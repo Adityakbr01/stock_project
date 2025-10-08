@@ -45,6 +45,8 @@ export const razorpayController = {
     verifyPayment: wrapAsync(async (req: AuthenticatedRequest, res: Response) => {
         const { order_id, payment_id, signature, planId } = req.body;
 
+        console.log("req.body", req.body)
+
         if (!order_id || !payment_id || !signature || !planId) {
             throw new ApiError(400, "Missing required payment verification fields");
         }

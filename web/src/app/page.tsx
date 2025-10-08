@@ -1,6 +1,7 @@
 "use client"
 
 
+import PlansPage from "@/components/pages/PlansPage"
 import Link from "next/link"
 
 
@@ -17,6 +18,7 @@ function page() {
       <Link className="bg-white text-black rounded-md px-5 py-2" href="/signin">
         signIn
       </Link>
+      <PlansPage />
     </div>
   )
 }

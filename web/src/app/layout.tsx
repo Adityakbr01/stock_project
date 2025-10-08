@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import MainProvider from "@/components/Providers/MainProvider";
+import Script from "next/script"; // 👈 Import Script
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,12 +26,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        {/* ✅ Razorpay script loaded here */}
+        <Script
+          src="https://checkout.razorpay.com/v1/checkout.js"
+          strategy="afterInteractive"
+        />
+
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} dark w-full h-full antialiased`}
       >
-        <MainProvider>
-          {children}
-        </MainProvider>
+        <MainProvider>{children}</MainProvider>
       </body>
     </html>
   );

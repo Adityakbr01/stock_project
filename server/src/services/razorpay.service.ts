@@ -103,7 +103,7 @@ export const razorpayService = {
         planId: string
     ) {
         const crypto = await import("crypto");
-        const secret = process.env.RAZORPAY_WEBHOOK_SECRET!;
+        const secret = process.env.RAZORPAY_KEY_SECRET!;
         const generated_signature = crypto
             .createHmac("sha256", secret)
             .update(order_id + "|" + payment_id)

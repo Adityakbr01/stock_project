@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useLogout } from "@/hooks/TanStack/mutations/useLogout";
+import { useLogout } from "@/hooks/TanStack/mutations/user/useLogout";
 
 export default function AccountCenterSection() {
     const logoutMutation = useLogout();

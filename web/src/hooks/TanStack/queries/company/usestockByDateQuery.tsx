@@ -1,6 +1,7 @@
 "use client"
 import { useQuery } from "@tanstack/react-query"
 import api from "@/api/axios"
+import { useAuthStore } from "@/store/auth"
 
 export interface FinalScore {
     date: string
@@ -17,6 +18,8 @@ export interface Stock {
 
 
 export const useStocksByDate = (date?: string) => {
+    const user = useAuthStore((state) => state.user);
+    console.log(user);
     return useQuery({
         queryKey: ["stocks", "byDate", date],
         queryFn: async () => {

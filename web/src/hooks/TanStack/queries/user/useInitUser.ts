@@ -18,7 +18,15 @@ export const useInitUser = () => {
             try {
                 setLoading(true); // start loading
                 const { data } = await api.get("/auth/profile");
-                setUser(data.data.user);
+                const userFromApi = data.data.user;
+                const currentSubscription = data.data.currentSubscription;
+
+                setUser({
+                    ...userFromApi,
+                    subscriptions: userFromApi.subscriptions || [],
+                    currentSubscription,
+                });
+
             } catch (error: unknown) {
                 // Narrow to AxiosError
                 if ((error as AxiosError)?.isAxiosError) {

@@ -1,15 +1,16 @@
-"use client"
+// app/protected-stock/page.tsx
+"use client";
 
+import { StockTable } from "@/components/Stock/overViewStock/StockTable";
+import { ProtectedAuth } from "@/components/Guards/ProtectedAuth";
+import { ProtectedSubscription } from "@/components/Guards/ProtectedSubscription";
 
-
-import { StockTable } from '@/components/Stock/overViewStock/StockTable'
-import React from 'react'
-
-function page() {
+export default function ProtectedStockPage() {
   return (
-    <StockTable />
-  )
+    <ProtectedAuth>
+      <ProtectedSubscription>
+        <StockTable />
+      </ProtectedSubscription>
+    </ProtectedAuth>
+  );
 }
-
-export default page
-
