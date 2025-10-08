@@ -45,32 +45,70 @@ export const staticStockController = {
     }),
     // filtering
     getByDate: wrapAsync(async (req: Request, res: Response) => {
-        const { date, page = "1", limit = "50", sector, industry, segment, sortField, sortOrder } = req.query;
-
-        if (!date || typeof date !== "string") {
-            throw new ApiError(400, "Date query parameter is required");
-        }
-
-        const pageNumber = parseInt(page as string, 10);
-        const pageSize = parseInt(limit as string, 10);
-
-        // ✅ Normalize query params to string | undefined
-        const filters: StockFilters = {
-            sector: typeof sector === "string" ? sector : undefined,
-            industry: typeof industry === "string" ? industry : undefined,
-            segment: typeof segment === "string" ? segment : undefined,
+        // ✅ Properly typecast query params
+        const {
+            fromDate,
+            toDate,
+            page = "1",
+            limit = "50",
+            sector,
+            industry,
+            segment,
+            sortField,
+            sortOrder
+        } = req.query as {
+            fromDate?: string;
+            toDate?: string;
+            page?: string;
+            limit?: string;
+            sector?: string;
+            industry?: string;
+            segment?: string;
+            sortField?: string;
+            sortOrder?: string;
         };
 
+        console.log("req.query", req.query)
+
+        // 🛡️ Validate required `fromDate`
+        if (!fromDate) {
+            throw new ApiError(400, "fromDate query parameter is required");
+        }
+
+        const pageNumber = parseInt(page, 10);
+        const pageSize = parseInt(limit, 10);
+
+        // 📅 If no toDate provided, use current date
+        const toDateStr = toDate ?? new Date().toISOString().split("T")[0];
+
+        // 🧭 Normalize filters
+        const filters: StockFilters = {
+            sector,
+            industry,
+            segment
+        };
+
+        // 🧭 Build sort object
         const sort: Record<string, 1 | -1> = {};
-        if (typeof sortField === "string" && typeof sortOrder === "string") {
+        if (sortField && sortOrder) {
             sort[sortField] = sortOrder === "asc" ? 1 : -1;
         }
 
-        const data = await staticStockService.getByDate(date, pageNumber, pageSize, filters, sort);
+        // 🚀 Call service
+        const data = await staticStockService.getByDateRange(
+            fromDate ?? "",
+            toDateStr ?? "",
+            pageNumber,
+            pageSize,
+            filters,
+            sort
+        );
 
+
+        // ✅ Send response
         res.status(200).json({
-            data: data.data,   // array of stocks
-            total: data.total, // total count
+            data: data.data,
+            total: data.total,
             page: data.page,
             limit: data.limit
         });

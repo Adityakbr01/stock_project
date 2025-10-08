@@ -98,47 +98,71 @@ export const staticStockService = {
         return stock;
     },
     //filtering
-    async getByDate(
-        date: string,
+    async getByDateRange(
+        fromDate: string,
+        toDate: string,
         page = 1,
         limit = 50,
         filters: StockFilters = {},
         sort: Record<string, 1 | -1> = {}
     ): Promise<PaginatedStocks> {
-        if (!date) throw new Error("Date is required");
+        const cacheKey = JSON.stringify({ fromDate, toDate, page, limit, filters, sort });
 
-        const cacheKey = JSON.stringify({ date, page, limit, filters, sort });
-
-        // ✅ Get from cache
-        const cached = await CacheUtil.get<PaginatedStocks>("date", cacheKey);
+        // 🧠 Check cache
+        const cached = await CacheUtil.get<PaginatedStocks>("dateRange", cacheKey);
         if (cached) return cached;
 
-        const query: any = {
-            finalScores: { $elemMatch: { date } },
+        // 🧭 Build MongoDB query
+        const query: Record<string, any> = {
+            finalScores: {
+                $elemMatch: {
+                    date: { $gte: fromDate, $lte: toDate }
+                }
+            }
         };
+
         if (filters.sector) query.sector = filters.sector;
         if (filters.industry) query.industry = filters.industry;
         if (filters.segment) query.segment = filters.segment;
 
+        // 🧮 Count total
         const total = await StaticStock.countDocuments(query);
 
-        const data = await StaticStock.find(query, {
-            _id: 0,
-            symbol: 1,
-            sector: 1,
-            industry: 1,
-            segment: 1,
-            finalScores: { $elemMatch: { date } },
-        })
-            .sort(sort)
-            .skip((page - 1) * limit)
-            .limit(limit)
-            .lean();
+        // 📊 Aggregate pipeline to filter finalScores array
+        const pipeline: any[] = [
+            { $match: query },
+            {
+                $project: {
+                    _id: 0,
+                    symbol: 1,
+                    sector: 1,
+                    industry: 1,
+                    segment: 1,
+                    finalScores: {
+                        $filter: {
+                            input: "$finalScores",
+                            as: "score",
+                            cond: {
+                                $and: [
+                                    { $gte: ["$$score.date", fromDate] },
+                                    { $lte: ["$$score.date", toDate] }
+                                ]
+                            }
+                        }
+                    }
+                }
+            },
+            ...(Object.keys(sort).length > 0 ? [{ $sort: sort }] : []),
+            { $skip: (page - 1) * limit },
+            { $limit: limit }
+        ];
+
+        const data = await StaticStock.aggregate(pipeline);
 
         const result = { data, total, page, limit };
 
-        // ✅ Set cache
-        await CacheUtil.set("date", cacheKey, result, CACHE_TTL);
+        // 💾 Cache result
+        await CacheUtil.set("dateRange", cacheKey, result, CACHE_TTL);
 
         return result;
     },

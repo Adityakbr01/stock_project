@@ -15,7 +15,6 @@ import { Table } from "@tanstack/react-table";
 import Link from "next/link";
 import React from "react";
 import toast from "react-hot-toast";
-import Pagination from "./Pagination";
 import StockTableBody from "./StockTableBody";
 import { Stock } from "./types";
 
@@ -131,12 +130,13 @@ function StockCardContent({
             <StockTableBody table={table} isLoading={isLoading} handleDeleteStock={handleDeleteStock} />
 
             {/* Pagination */}
-            <div className="flex items-center justify-between mt-4">
+            <div className="flex items-center justify-center mt-4">
                 <Link
+                    className="text-blue-500 hover:underline"
                     href="/"
                 >Go Home</Link>
-                  
-                <Pagination table={table} />
+
+                {/* <Pagination table={table} /> */}
             </div>
         </CardContent>
     );

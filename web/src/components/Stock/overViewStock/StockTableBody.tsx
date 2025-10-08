@@ -8,7 +8,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { flexRender, Table as ReactTable, Row, Cell } from "@tanstack/react-table";
+import { Cell, flexRender, Table as ReactTable, Row } from "@tanstack/react-table";
 import { Edit3, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 import { StockTableHeader } from "./StockTableHeader";
 import { Stock } from "./types"; // import your Stock type here
@@ -19,7 +19,10 @@ interface StockTableBodyProps {
     handleDeleteStock: (stock: Stock) => void;
 }
 
+
+
 function StockTableBody({ table, isLoading, handleDeleteStock }: StockTableBodyProps) {
+    console.log(table)
     return (
         <div className="overflow-x-auto rounded-md">
             <Table>

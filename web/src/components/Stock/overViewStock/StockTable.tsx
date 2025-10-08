@@ -13,34 +13,33 @@ import { useDebounce } from "./useDebounce";
 import { useStocksTable } from "./useStocksTable";
 
 export function StockTable() {
-    // Initialize selectedDate once on mount
-    const [selectedDate, setSelectedDate] = useState(() => {
-        const today = new Date();
-        return today.toISOString().split("T")[0]; // YYYY-MM-DD
-    });
+    const today = new Date();
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(today.getMonth() - 6);
 
-    // Debounce selectedDate input to reduce API or filtering calls
-    const debouncedDate = useDebounce(selectedDate, 300);
+    const [fromDate, setFromDate] = useState(sixMonthsAgo.toISOString().split("T")[0]);
+    const [toDate, setToDate] = useState(today.toISOString().split("T")[0]);
 
-    // Fetch table data and state from your custom hook
-    const { table, stocks, scoreRange, setScoreRange, isLoading } = useStocksTable(debouncedDate);
+    const debouncedFromDate = useDebounce(fromDate, 300);
+    const debouncedToDate = useDebounce(toDate, 300);
 
-    // Manage confirmation dialog state
+    const { table, stocks, scoreRange, setScoreRange, isLoading } = useStocksTable(
+        debouncedFromDate,
+        debouncedToDate
+    );
+
     const [showConfirm, setShowConfirm] = useState(false);
     const [stockToDelete, setStockToDelete] = useState<Stock | null>(null);
 
-    // Memoize unique filter values to prevent recalculation
     const uniqueSectors = useMemo(() => getUniqueValues(stocks, "sector"), [stocks]);
     const uniqueIndustries = useMemo(() => getUniqueValues(stocks, "industry"), [stocks]);
     const uniqueSegments = useMemo(() => getUniqueValues(stocks, "segment"), [stocks]);
 
-    // Memoize delete handler to prevent unnecessary re-renders in children
     const handleDeleteStock = useCallback((stock: Stock) => {
         setStockToDelete(stock);
         setShowConfirm(true);
     }, []);
 
-    // Memoize confirmation handler
     const confirmDelete = useCallback(() => {
         if (stockToDelete) {
             toast.success(`Deleted ${stockToDelete.symbol}`);
@@ -55,9 +54,14 @@ export function StockTable() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6 }}
-                className="w-full min-h-screen md:p-6 pt-10"
+                className="w-full min-h-screen md:p-6 pt-10 space-y-4"
             >
-                <StockCardHeader selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
+                <StockCardHeader
+                    fromDate={fromDate}
+                    toDate={toDate}
+                    setFromDate={setFromDate}
+                    setToDate={setToDate}
+                />
 
                 <StockCardContent
                     table={table}

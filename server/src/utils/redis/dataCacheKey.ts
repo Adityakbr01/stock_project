@@ -1,6 +1,6 @@
 import { redisClient } from "@/lib/redis";
 
-export type CacheType = "all" | "symbol" | "latest" | "date" | "filter";
+export type CacheType = "all" | "symbol" | "latest" | "date" | "filter" | "dateRange";
 
 export const CacheUtil = {
     key: (type: CacheType, identifier?: string | object) => {

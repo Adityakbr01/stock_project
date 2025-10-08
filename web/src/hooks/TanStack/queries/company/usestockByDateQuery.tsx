@@ -1,36 +1,38 @@
-"use client"
-import { useQuery } from "@tanstack/react-query"
-import api from "@/api/axios"
-import { useAuthStore } from "@/store/auth"
+"use client";
+
+import api from "@/api/axios";
+import { useQuery } from "@tanstack/react-query";
 
 export interface FinalScore {
-    date: string
-    score: number
+    date: string;
+    score: number;
 }
 
 export interface Stock {
-    symbol: string
-    sector: string
-    industry: string
-    segment: string
-    finalScores: FinalScore[]
+    symbol: string;
+    sector: string;
+    industry: string;
+    segment: string;
+    finalScores: FinalScore[];
 }
 
-
-export const useStocksByDate = (date?: string) => {
-    const user = useAuthStore((state) => state.user);
-    console.log(user);
-    return useQuery({
-        queryKey: ["stocks", "byDate", date],
+export const useStocksByDateRange = (fromDate?: string, toDate?: string) => {
+    return useQuery<Stock[]>({
+        queryKey: ["stocks", "byDateRange", fromDate, toDate],
         queryFn: async () => {
-            console.log("📡 API CALL: Fetching stocks for", date); // ✅ Put it here
+            if (!fromDate || !toDate) {
+                throw new Error("Both fromDate and toDate are required to fetch stocks");
+            }
+
+            console.log("📡 API CALL: Fetching stocks from", fromDate, "to", toDate);
+
             const { data } = await api.get("/data/by-date", {
-                params: date ? { date } : undefined,
+                params: { fromDate, toDate },
             });
-            return data.data;
+
+            return data.data as Stock[];
         },
-        enabled: !!date,
-        staleTime: 5 * 60 * 1000,
+        enabled: !!fromDate && !!toDate, // Only run if both dates exist
+        staleTime: 5 * 60 * 1000, // 5 minutes
     });
 };
-
