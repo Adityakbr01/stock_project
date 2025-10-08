@@ -1,13 +1,14 @@
 import _config from "@/config";
+import { redisClient } from "@/lib/redis";
+import { Subscription } from "@/models/Payments/Subscription.model";
 import User from "@/models/Users/user.model";
-import { enqueueEmail, sendEmail } from "@/services/email.service";
+import { enqueueEmail } from "@/services/email.service";
 import { ApiError } from "@/utils/ApiError";
 import { getRegisterOtp, storeRegisterOtp } from "@/utils/otp/otp";
-import { deleteRefreshToken, getRefreshToken, storeRefreshToken } from "@/utils/redis/tokens";
+import { deleteRefreshToken } from "@/utils/redis/tokens";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { generateOtp } from "./otpService";
-import { redisClient } from "@/lib/redis";
 
 const authService = {
     register: async (email: string, password: string) => {
@@ -228,9 +229,18 @@ const authService = {
         const user = await User.findById(userId).select("-password -otp -otpExpiry -refreshToken");
         if (!user) throw new ApiError(404, "User not found");
 
+        // Fetch current active subscription
+        const currentSubscription = await Subscription.findOne({
+            user: userId,
+            endDate: { $gte: new Date() }, // still active
+        })
+            .sort({ endDate: -1 })
+            .populate("plan");
+
         return {
             message: "Profile fetched successfully",
             user,
+            currentSubscription,
         };
     },
 };

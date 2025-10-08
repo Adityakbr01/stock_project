@@ -119,6 +119,10 @@ const userSchema = new Schema<IUser>(
       linkedin: { type: String, trim: true, default: "" },
       twitter: { type: String, trim: true, default: "" },
     },
+
+    //plan and subscription
+    currentPlan: { type: Schema.Types.ObjectId, ref: "Plan" },
+    subscriptions: [{ type: Schema.Types.ObjectId, ref: "Subscription" }],
   },
   { timestamps: true }
 );

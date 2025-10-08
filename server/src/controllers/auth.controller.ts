@@ -67,10 +67,13 @@ const authController = {
     getProfile: wrapAsync(async (req: Request, res: Response) => {
         const userId = req?.user?.id; // from auth middleware
         if (!userId) throw new Error("User not found");
+
         const result = await authService.getProfile(userId);
+
         ApiResponder.success(res, 200, result.message, {
             user: result.user,
-            message: result.message
+            currentSubscription: result.currentSubscription,
+            message: result.message,
         });
     }),
 }

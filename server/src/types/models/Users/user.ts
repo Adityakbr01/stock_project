@@ -1,4 +1,4 @@
-import mongoose, { Document } from "mongoose";
+import mongoose, { Document, Types } from "mongoose";
 
 export interface IEnrolledCourse {
   courseId: mongoose.Types.ObjectId;
@@ -37,6 +37,10 @@ export interface IUser extends Document {
   comparePassword(candidatePassword: string): Promise<boolean>;
   generateAccessToken(): string;
   generateRefreshToken(): string;
+
+  //plan and subscriptions
+  currentPlan?: Types.ObjectId;  // reference to Plan
+  subscriptions: Types.ObjectId[]; // array of Subscription IDs
 }
 
 // If you want to add static methods:

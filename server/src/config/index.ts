@@ -74,6 +74,12 @@ const _config = {
                 reportQueue: "reportQueue",
 
             }
+        },
+
+        //Roles
+        Roles: {
+            USER: "user",
+            ADMIN: "admin"
         }
 
     },
