@@ -45,7 +45,6 @@ export const staticStockController = {
     }),
     // filtering
     getByDate: wrapAsync(async (req: Request, res: Response) => {
-        // ✅ Properly typecast query params
         const {
             fromDate,
             toDate,
@@ -55,48 +54,32 @@ export const staticStockController = {
             industry,
             segment,
             sortField,
-            sortOrder
-        } = req.query as {
-            fromDate?: string;
-            toDate?: string;
-            page?: string;
-            limit?: string;
-            sector?: string;
-            industry?: string;
-            segment?: string;
-            sortField?: string;
-            sortOrder?: string;
-        };
+            sortOrder,
+            minScore,
+            maxScore
+        } = req.query as Record<string, string | undefined>;
 
-        console.log("req.query", req.query)
-
-        // 🛡️ Validate required `fromDate`
-        if (!fromDate) {
-            throw new ApiError(400, "fromDate query parameter is required");
-        }
+        if (!fromDate) throw new ApiError(400, "fromDate query parameter is required");
 
         const pageNumber = parseInt(page, 10);
         const pageSize = parseInt(limit, 10);
-
-        // 📅 If no toDate provided, use current date
         const toDateStr = toDate ?? new Date().toISOString().split("T")[0];
 
-        // 🧭 Normalize filters
         const filters: StockFilters = {
             sector,
             industry,
-            segment
+            segment,
+            minScore: minScore ? parseFloat(minScore) : undefined,
+            maxScore: maxScore ? parseFloat(maxScore) : undefined
         };
 
-        // 🧭 Build sort object
         const sort: Record<string, 1 | -1> = {};
         if (sortField && sortOrder) {
             sort[sortField] = sortOrder === "asc" ? 1 : -1;
         }
 
-        // 🚀 Call service
         const data = await staticStockService.getByDateRange(
-            fromDate ?? "",
+            fromDate,
             toDateStr ?? "",
             pageNumber,
             pageSize,
@@ -104,8 +87,6 @@ export const staticStockController = {
             sort
         );
 
-
-        // ✅ Send response
         res.status(200).json({
             data: data.data,
             total: data.total,
@@ -113,6 +94,7 @@ export const staticStockController = {
             limit: data.limit
         });
     }),
+
     getFiltered: wrapAsync(async (req: Request, res: Response) => {
         const {
             from,

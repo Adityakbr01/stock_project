@@ -16,23 +16,40 @@ export interface Stock {
     finalScores: FinalScore[];
 }
 
-export const useStocksByDateRange = (fromDate?: string, toDate?: string) => {
+interface UseStocksByDateRangeOptions {
+    fromDate?: string;
+    toDate?: string;
+    minScore?: number;
+    maxScore?: number;
+}
+
+export const useStocksByDateRange = ({
+    fromDate,
+    toDate,
+    minScore,
+    maxScore,
+}: UseStocksByDateRangeOptions) => {
     return useQuery<Stock[]>({
-        queryKey: ["stocks", "byDateRange", fromDate, toDate],
+        queryKey: ["stocks", "byDateRange", fromDate, toDate, minScore, maxScore],
         queryFn: async () => {
             if (!fromDate || !toDate) {
                 throw new Error("Both fromDate and toDate are required to fetch stocks");
             }
 
-            console.log("📡 API CALL: Fetching stocks from", fromDate, "to", toDate);
+            console.log("📡 API CALL: Fetching stocks", { fromDate, toDate, minScore, maxScore });
 
             const { data } = await api.get("/data/by-date", {
-                params: { fromDate, toDate },
+                params: {
+                    fromDate,
+                    toDate,
+                    ...(minScore !== undefined ? { minScore } : {}),
+                    ...(maxScore !== undefined ? { maxScore } : {}),
+                },
             });
 
             return data.data as Stock[];
         },
-        enabled: !!fromDate && !!toDate, // Only run if both dates exist
-        staleTime: 5 * 60 * 1000, // 5 minutes
+        enabled: !!fromDate && !!toDate,
+        staleTime: 5 * 60 * 1000,
     });
 };

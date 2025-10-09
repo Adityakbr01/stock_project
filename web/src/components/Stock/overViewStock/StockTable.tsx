@@ -61,6 +61,8 @@ export function StockTable() {
                     toDate={toDate}
                     setFromDate={setFromDate}
                     setToDate={setToDate}
+                    scoreRange={scoreRange}
+                    setScoreRange={setScoreRange}
                 />
 
                 <StockCardContent
@@ -87,3 +89,5 @@ export function StockTable() {
         </TooltipProvider>
     );
 }
+
+export default StockTable;

@@ -12,68 +12,102 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import * as React from "react";
-import { scoreRangeFilter } from "./filters";
-import { RawStock, Stock } from "./types";
+import { Stock } from "./types";
 import { useDebounce } from "./useDebounce";
 
 export function useStocksTable(fromDate: string, toDate: string) {
     const [scoreRange, setScoreRange] = React.useState<[number, number]>([0, 5]);
     const debouncedScoreRange = useDebounce(scoreRange, 300);
 
-    const { data: rawStocks = [], isLoading } = useStocksByDateRange(fromDate, toDate);
-
+    const { data: rawStocks = [], isLoading } = useStocksByDateRange({
+        fromDate,
+        toDate,
+        minScore: debouncedScoreRange[0],
+        maxScore: debouncedScoreRange[1],
+    });
     const stocks = React.useMemo<Stock[]>(() => {
-        return (rawStocks as RawStock[]).map((s: RawStock): Stock => ({
+        return (rawStocks as Stock[]).map((s) => ({
             ...s,
-            finalScores: s.finalScores
+            finalScores: (s.finalScores ?? []) // ✅ default to empty array
                 .filter((f) => f.date >= fromDate && f.date <= toDate)
-                .sort((a, b) => b.date.localeCompare(a.date)), // latest first
+                .sort((a, b) => b.date.localeCompare(a.date)),
         }));
     }, [rawStocks, fromDate, toDate]);
 
-    // Collect all unique dates in descending order (latest first)
+
     const allDates = React.useMemo<string[]>(() => {
-        const dates = Array.from(
+        return Array.from(
             new Set(stocks.flatMap((s) => s.finalScores?.map((f) => f.date) ?? []))
-        ).sort((a, b) => b.localeCompare(a)); // latest first
-        return dates;
+        ).sort((a, b) => b.localeCompare(a));
     }, [stocks]);
 
-    // Helper function to get color classes based on score
-    const getScoreColorClasses = React.useCallback((score: number): { bgClass: string; textClass: string } => {
-        if (score > 3.2) {
-            return { bgClass: "bg-green-500", textClass: "text-white" };
-        } else if (score > 3.0) {
-            return { bgClass: "bg-yellow-500", textClass: "text-black" };
+    const getScoreColorClasses = React.useCallback((score: number) => {
+        let bgColor = "";
+        let textColor = "text-black";
+
+        if (score <= 2) {
+            // White (#ffffff) → Red (#ff0000)
+            const t = score / 2; // normalize 0-2
+            const start = { r: 255, g: 255, b: 255 };
+            const end = { r: 255, g: 0, b: 0 };
+            const r = Math.round(start.r + (end.r - start.r) * t);
+            const g = Math.round(start.g + (end.g - start.g) * t);
+            const b = Math.round(start.b + (end.b - start.b) * t);
+            bgColor = `rgb(${r},${g},${b})`;
+            textColor = t < 0.5 ? "text-black" : "text-white";
+        } else if (score <= 3) {
+            // Red (#ffcccc) → Soft Green (#c6f6d5)
+            const t = (score - 2) / (3 - 2); // normalize 2-3
+            const start = { r: 255, g: 204, b: 204 }; // soft red
+            const end = { r: 198, g: 246, b: 213 };   // soft green
+            const r = Math.round(start.r + (end.r - start.r) * t);
+            const g = Math.round(start.g + (end.g - start.g) * t);
+            const b = Math.round(start.b + (end.b - start.b) * t);
+            bgColor = `rgb(${r},${g},${b})`;
+            textColor = "text-black";
         } else {
-            return { bgClass: "bg-red-500", textClass: "text-white" };
+            // Soft Green (#c6f6d5) → Dark Green (#2f855a)
+            const t = Math.min((score - 3) / (20 - 3), 1); // normalize 3-20
+            const start = { r: 198, g: 246, b: 213 };
+            const end = { r: 47, g: 133, b: 90 };
+            const r = Math.round(start.r + (end.r - start.r) * t);
+            const g = Math.round(start.g + (end.g - start.g) * t);
+            const b = Math.round(start.b + (end.b - start.b) * t);
+            bgColor = `rgb(${r},${g},${b})`;
+            textColor = "text-black";
         }
+
+        return { bgClass: bgColor, textClass: textColor };
     }, []);
 
-    // Dynamic date columns with colored badges and accessorFn for filtering/sorting
-    const dateColumns: ColumnDef<Stock>[] = React.useMemo(() =>
-        allDates.map((date: string) => ({
-            id: date,
-            header: date,
-            accessorFn: (row: Stock): number => row.finalScores?.find((f) => f.date === date)?.score ?? 0,
-            cell: ({ getValue }): React.ReactNode => {
-                const score = getValue() as number;
-                if (score === 0) return "-"; // Use 0 as indicator for no score
 
-                const { bgClass, textClass } = getScoreColorClasses(score);
 
-                return (
-                    <span className={`px-2 py-1 rounded-md font-medium ${bgClass} ${textClass}`}>
-                        {score.toFixed(2)}
-                    </span>
-                );
-            },
-            filterFn: scoreRangeFilter,
-        })),
+
+
+    const dateColumns: ColumnDef<Stock>[] = React.useMemo(
+        () =>
+            allDates.map((date) => ({
+                id: date,
+                header: date,
+                accessorFn: (row: Stock) => row.finalScores?.find((f) => f.date === date)?.score ?? 0,
+                cell: ({ getValue }) => {
+                    const score = getValue() as number;
+                    if (score === 0) return "-";
+                    const { bgClass, textClass } = getScoreColorClasses(score);
+                    return (
+                        <span
+                            style={{ backgroundColor: bgClass }}
+                            className={`px-2 py-1 rounded-md font-medium ${textClass}`}
+                        >
+                            {score.toFixed(2)}
+                        </span>
+                    );
+                },
+
+            })),
         [allDates, getScoreColorClasses]
     );
 
-    // Base stock info columns (no score column)
     const baseColumns: ColumnDef<Stock>[] = React.useMemo(
         () => [
             { accessorKey: "symbol", header: "Symbol" },
@@ -81,9 +115,9 @@ export function useStocksTable(fromDate: string, toDate: string) {
             { accessorKey: "industry", header: "Industry" },
             { accessorKey: "segment", header: "Segment" },
         ],
-        []);
+        []
+    );
 
-    // Combine base + date columns
     const columns = React.useMemo(() => [...baseColumns, ...dateColumns], [baseColumns, dateColumns]);
 
     const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -94,12 +128,7 @@ export function useStocksTable(fromDate: string, toDate: string) {
     const table = useReactTable({
         data: stocks,
         columns,
-        state: {
-            sorting,
-            columnFilters,
-            columnVisibility,
-            rowSelection,
-        },
+        state: { sorting, columnFilters, columnVisibility, rowSelection },
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         onColumnVisibilityChange: setColumnVisibility,
@@ -109,21 +138,6 @@ export function useStocksTable(fromDate: string, toDate: string) {
         getSortedRowModel: getSortedRowModel(),
         enableSortingRemoval: true,
     });
-
-    // Apply score range filter to the latest date column (with check to prevent infinite loop)
-    React.useEffect(() => {
-        if (allDates.length > 0) {
-            const latestColumnId = allDates[0];
-            const latestColumn = table.getColumn(latestColumnId);
-            if (latestColumn) {
-                const currentFilter = latestColumn.getFilterValue();
-                // Prevent unnecessary set that could trigger re-render loop
-                if (JSON.stringify(currentFilter) !== JSON.stringify(debouncedScoreRange)) {
-                    latestColumn.setFilterValue(debouncedScoreRange);
-                }
-            }
-        }
-    }, [debouncedScoreRange, table, allDates]);
 
     return {
         table,

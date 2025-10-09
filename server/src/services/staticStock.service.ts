@@ -26,6 +26,8 @@ export interface StockFilters {
     sector?: string;
     industry?: string;
     segment?: string;
+    minScore?: number;
+    maxScore?: number;
 }
 
 export interface PaginatedStocks {
@@ -107,12 +109,10 @@ export const staticStockService = {
         sort: Record<string, 1 | -1> = {}
     ): Promise<PaginatedStocks> {
         const cacheKey = JSON.stringify({ fromDate, toDate, page, limit, filters, sort });
-
-        // 🧠 Check cache
         const cached = await CacheUtil.get<PaginatedStocks>("dateRange", cacheKey);
         if (cached) return cached;
 
-        // 🧭 Build MongoDB query
+        // Initial match — only stocks that have some score in the date range
         const query: Record<string, any> = {
             finalScores: {
                 $elemMatch: {
@@ -125,10 +125,8 @@ export const staticStockService = {
         if (filters.industry) query.industry = filters.industry;
         if (filters.segment) query.segment = filters.segment;
 
-        // 🧮 Count total
         const total = await StaticStock.countDocuments(query);
 
-        // 📊 Aggregate pipeline to filter finalScores array
         const pipeline: any[] = [
             { $match: query },
             {
@@ -145,11 +143,20 @@ export const staticStockService = {
                             cond: {
                                 $and: [
                                     { $gte: ["$$score.date", fromDate] },
-                                    { $lte: ["$$score.date", toDate] }
+                                    { $lte: ["$$score.date", toDate] },
+                                    ...(filters.minScore !== undefined ? [{ $gte: ["$$score.score", filters.minScore] }] : []),
+                                    ...(filters.maxScore !== undefined ? [{ $lte: ["$$score.score", filters.maxScore] }] : [])
                                 ]
                             }
                         }
-                    }
+                    },
+
+                }
+            },
+            // ✅ remove empty finalScores arrays
+            {
+                $match: {
+                    finalScores: { $ne: [], $exists: true }
                 }
             },
             ...(Object.keys(sort).length > 0 ? [{ $sort: sort }] : []),
@@ -160,12 +167,11 @@ export const staticStockService = {
         const data = await StaticStock.aggregate(pipeline);
 
         const result = { data, total, page, limit };
-
-        // 💾 Cache result
         await CacheUtil.set("dateRange", cacheKey, result, CACHE_TTL);
 
         return result;
-    },
+    }
+    ,
     async getFiltered(filters: FilterOptions): Promise<Partial<IStaticStock>[]> {
         const {
             from,

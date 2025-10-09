@@ -1,9 +1,9 @@
-import { useMutation, UseMutationResult } from "@tanstack/react-query";
 import api from "@/api/axios";
-import { Subscription, useAuthStore } from "@/store/auth";
 import type { UserAPIResponse } from "@/store/auth"; // ✅ import correct API user type
-import toast from "react-hot-toast";
+import { useAuthStore } from "@/store/auth";
+import { useMutation, UseMutationResult } from "@tanstack/react-query";
 import { AxiosError } from "axios";
+import toast from "react-hot-toast";
 
 /* ---------- TYPES ---------- */
 export interface LoginInput {
