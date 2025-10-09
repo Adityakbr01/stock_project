@@ -19,7 +19,7 @@ export interface IStaticStock extends Document {
 const FinalScoreSchema = new Schema<IFinalScore>(
     {
         date: { type: String, required: true, index: true },
-        score: { type: Number, required: true, min: 0, max: 5 },
+        score: { type: Number, required: true, min: 0, max: 20 },
     },
     { _id: false }
 );

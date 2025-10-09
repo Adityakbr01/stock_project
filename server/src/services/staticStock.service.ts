@@ -1,4 +1,3 @@
-import { redisClient } from "@/lib/redis";
 import { IFinalScore, IStaticStock, StaticStock } from "@/models/Companay/static.model";
 import logger from "@/utils/logger";
 import { CacheUtil } from "@/utils/redis/dataCacheKey"; // Add import for CacheUtil
