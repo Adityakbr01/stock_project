@@ -118,7 +118,7 @@ function StockCardContent({
                     <Slider
                         value={scoreRange}
                         onValueChange={(val: [number, number]) => setScoreRange(val)}
-                        max={5}
+                        max={20}
                         step={0.01}
                     />
                 </div>

@@ -49,7 +49,7 @@ export const staticStockController = {
             fromDate,
             toDate,
             page = "1",
-            limit = "50",
+            limit = "5000",
             sector,
             industry,
             segment,

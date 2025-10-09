@@ -16,7 +16,7 @@ import { Stock } from "./types";
 import { useDebounce } from "./useDebounce";
 
 export function useStocksTable(fromDate: string, toDate: string) {
-    const [scoreRange, setScoreRange] = React.useState<[number, number]>([0, 5]);
+    const [scoreRange, setScoreRange] = React.useState<[number, number]>([0, 20]);
     const debouncedScoreRange = useDebounce(scoreRange, 300);
 
     const { data: rawStocks = [], isLoading } = useStocksByDateRange({
